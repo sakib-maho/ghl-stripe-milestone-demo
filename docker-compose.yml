@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ghl_stripe_demo_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ghl_stripe_demo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - '5432:5432'
+    volumes:
+      - ghl_stripe_demo_pgdata:/var/lib/postgresql/data
+
+volumes:
+  ghl_stripe_demo_pgdata:

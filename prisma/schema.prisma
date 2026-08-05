@@ -1,0 +1,83 @@
+// Personal demo project schema — see README.md for context.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ClientStatus {
+  ACTIVE
+  PAYMENT_HOLD
+}
+
+enum WebhookEventStatus {
+  RECEIVED
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  DUPLICATE
+  OUT_OF_ORDER
+  REQUIRES_REVIEW
+}
+
+enum PaymentAttemptStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+model Client {
+  id                        String       @id @default(cuid())
+  externalClientId          String       @unique
+  clientName                String
+  stripeCustomerId          String
+  defaultPaymentMethodId    String
+  latestSuccessfulMilestone Int          @default(0)
+  status                    ClientStatus @default(ACTIVE)
+  createdAt                 DateTime     @default(now())
+  updatedAt                 DateTime     @updatedAt
+
+  webhookEvents   WebhookEvent[]
+  paymentAttempts PaymentAttempt[]
+}
+
+model WebhookEvent {
+  id                String             @id @default(cuid())
+  externalEventId   String             @unique
+  clientId          String
+  appointmentNumber Int
+  rawPayload        Json
+  status            WebhookEventStatus @default(RECEIVED)
+  failureReason     String?
+  receivedAt        DateTime           @default(now())
+  processedAt       DateTime?
+
+  client          Client           @relation(fields: [clientId], references: [id])
+  paymentAttempts PaymentAttempt[]
+
+  @@unique([clientId, appointmentNumber])
+}
+
+model PaymentAttempt {
+  id                     String               @id @default(cuid())
+  clientId               String
+  webhookEventId         String
+  appointmentNumber      Int
+  amount                 Int
+  currency               String
+  stripePaymentIntentId  String?
+  idempotencyKey         String               @unique
+  status                 PaymentAttemptStatus @default(PENDING)
+  declineCode            String?
+  failureMessage         String?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  client       Client       @relation(fields: [clientId], references: [id])
+  webhookEvent WebhookEvent @relation(fields: [webhookEventId], references: [id])
+
+  @@index([stripePaymentIntentId])
+}
